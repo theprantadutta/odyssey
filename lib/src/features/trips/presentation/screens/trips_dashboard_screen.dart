@@ -13,7 +13,6 @@ import '../../../../common/widgets/sync_status_indicator.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/task_routes.dart';
 import '../../../notifications/presentation/widgets/notification_permission_prompt.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../walkthrough/presentation/providers/walkthrough_provider.dart';
 import '../../../walkthrough/presentation/steps/dashboard_walkthrough_steps.dart';
 import '../../../walkthrough/presentation/widgets/walkthrough_overlay.dart';
@@ -104,9 +103,9 @@ class _TripsDashboardScreenState extends ConsumerState<TripsDashboardScreen> {
       await Future<void>.delayed(delay);
       if (!mounted) return;
 
-      // A guest has no account to deliver pushes to. Asking now would spend
-      // the one-shot system dialog on something that cannot work yet.
-      if (ref.read(authProvider).isGuest) return;
+      // Guests are asked too. They get no pushes, but their trip reminders
+      // are scheduled on the device (TripReminderScheduler), and those need
+      // the same permission to appear.
 
       final trips = ref.read(tripsProvider).trips;
       if (trips.isEmpty) return;

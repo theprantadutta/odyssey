@@ -27,7 +27,8 @@ abstract class AnalyticsClient {
   Future<void> trackAccountPromptShown({required String feature});
 
   // Trips
-  Future<void> trackTripCreated({required String source});
+  /// [isFirst] is true for the first trip created on this install.
+  Future<void> trackTripCreated({required String source, bool isFirst = false});
   Future<void> trackTripUpdated();
   Future<void> trackTripDeleted();
   Future<void> trackTripSearch({required bool hasResults});
@@ -110,6 +111,17 @@ abstract class AnalyticsClient {
   // Settings
   Future<void> trackDarkModeToggled({required bool enabled});
   Future<void> trackNotificationPermission({required bool granted});
+
+  // Notifications & reminders
+  /// A trip reminder scheduled on the device ([type]: starts_tomorrow, starts_today).
+  Future<void> trackLocalReminderScheduled({required String type});
+  /// A notification was tapped. [type] is the payload type, [local] whether the
+  /// device scheduled it rather than the server sending it.
+  Future<void> trackNotificationOpened({required String type, required bool local});
+
+  // Ratings
+  /// The in-app review sheet was requested. [trigger] says what earned it.
+  Future<void> trackReviewPromptShown({required String trigger});
 
   // User properties
   Future<void> setUserId(String? id);
@@ -235,10 +247,10 @@ class FirebaseAnalyticsClient implements AnalyticsClient {
 
   // Trips
   @override
-  Future<void> trackTripCreated({required String source}) =>
+  Future<void> trackTripCreated({required String source, bool isFirst = false}) =>
       _safeLog(() => _logEvent(
         name: 'trip_created',
-        parameters: {'source': source},
+        parameters: {'source': source, 'is_first': isFirst},
       ));
 
   @override
@@ -515,6 +527,27 @@ class FirebaseAnalyticsClient implements AnalyticsClient {
         parameters: {'granted': granted},
       ));
 
+  @override
+  Future<void> trackLocalReminderScheduled({required String type}) =>
+      _safeLog(() => _logEvent(
+        name: 'local_reminder_scheduled',
+        parameters: {'type': type},
+      ));
+
+  @override
+  Future<void> trackNotificationOpened({required String type, required bool local}) =>
+      _safeLog(() => _logEvent(
+        name: 'notification_opened',
+        parameters: {'type': _paramValue(type), 'local': local},
+      ));
+
+  @override
+  Future<void> trackReviewPromptShown({required String trigger}) =>
+      _safeLog(() => _logEvent(
+        name: 'review_prompt_shown',
+        parameters: {'trigger': trigger},
+      ));
+
   // User properties
   @override
   Future<void> setUserId(String? id) =>
@@ -589,8 +622,8 @@ class LoggerAnalyticsClient implements AnalyticsClient {
 
   // Trips
   @override
-  Future<void> trackTripCreated({required String source}) async =>
-      _log('trip_created', {'source': source});
+  Future<void> trackTripCreated({required String source, bool isFirst = false}) async =>
+      _log('trip_created', {'source': source, 'is_first': isFirst});
 
   @override
   Future<void> trackTripUpdated() async => _log('trip_updated');
@@ -776,6 +809,18 @@ class LoggerAnalyticsClient implements AnalyticsClient {
   Future<void> trackNotificationPermission({required bool granted}) async =>
       _log('notification_permission', {'granted': granted});
 
+  @override
+  Future<void> trackLocalReminderScheduled({required String type}) async =>
+      _log('local_reminder_scheduled', {'type': type});
+
+  @override
+  Future<void> trackNotificationOpened({required String type, required bool local}) async =>
+      _log('notification_opened', {'type': type, 'local': local});
+
+  @override
+  Future<void> trackReviewPromptShown({required String trigger}) async =>
+      _log('review_prompt_shown', {'trigger': trigger});
+
   // User properties
   @override
   Future<void> setUserId(String? id) async =>
@@ -872,8 +917,8 @@ class AnalyticsFacade implements AnalyticsClient {
 
   // Trips
   @override
-  Future<void> trackTripCreated({required String source}) async =>
-      _dispatch((c) => c.trackTripCreated(source: source));
+  Future<void> trackTripCreated({required String source, bool isFirst = false}) async =>
+      _dispatch((c) => c.trackTripCreated(source: source, isFirst: isFirst));
 
   @override
   Future<void> trackTripUpdated() async =>
@@ -1079,6 +1124,18 @@ class AnalyticsFacade implements AnalyticsClient {
   @override
   Future<void> trackNotificationPermission({required bool granted}) async =>
       _dispatch((c) => c.trackNotificationPermission(granted: granted));
+
+  @override
+  Future<void> trackLocalReminderScheduled({required String type}) async =>
+      _dispatch((c) => c.trackLocalReminderScheduled(type: type));
+
+  @override
+  Future<void> trackNotificationOpened({required String type, required bool local}) async =>
+      _dispatch((c) => c.trackNotificationOpened(type: type, local: local));
+
+  @override
+  Future<void> trackReviewPromptShown({required String trigger}) async =>
+      _dispatch((c) => c.trackReviewPromptShown(trigger: trigger));
 
   // User properties
   @override

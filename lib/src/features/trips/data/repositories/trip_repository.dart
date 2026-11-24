@@ -15,6 +15,7 @@ import '../../../../core/network/api_availability.dart';
 import '../../../../core/services/logger_service.dart';
 import '../../../../core/sync/sync_queue_service.dart';
 import '../../../../core/sync/local_record_reconciler.dart';
+import '../../application/trip_reminder_scheduler.dart';
 import '../models/default_trips_eligibility.dart';
 import '../models/trip_model.dart';
 import 'trip_date_filter.dart';
@@ -119,6 +120,9 @@ class TripRepository {
     // an edit made while the first request was in flight.
     unawaited(SyncService().performSync());
 
+    // Guests only; signed-in users get these as server pushes.
+    unawaited(TripReminderScheduler().syncTrip(trip));
+
     return trip;
   }
 
@@ -160,12 +164,19 @@ class TripRepository {
     unawaited(SyncService().performSync());
 
     final updated = await _db.tripsDao.getById(id);
-    return updated != null ? tripFromLocal(updated) : throw 'Trip not found';
+    if (updated == null) throw 'Trip not found';
+    final trip = tripFromLocal(updated);
+
+    // New dates or title: replace the reminders. Guests only.
+    unawaited(TripReminderScheduler().syncTrip(trip));
+
+    return trip;
   }
 
   /// Delete trip - soft deletes locally, syncs in background
   Future<void> deleteTrip(String id) async {
     await _db.tripsDao.softDelete(id);
+    unawaited(TripReminderScheduler().cancelTrip(id));
 
     final queued = await SyncQueueService().enqueue(
       entityType: 'trip',
@@ -189,6 +200,17 @@ class TripRepository {
     // as well, and then clearing the queue for this entity, is what lost
     // an edit made while the first request was in flight.
     unawaited(SyncService().performSync());
+  }
+
+  /// Rebuilds the on-device trip reminders from the local trips. For a guest's
+  /// cold start; for anyone else it only clears leftovers.
+  Future<void> resyncTripReminders() async {
+    try {
+      final trips = (await _db.tripsDao.getAll()).map(tripFromLocal).toList();
+      await TripReminderScheduler().resync(trips);
+    } catch (e) {
+      AppLogger.error('Could not resync trip reminders', e);
+    }
   }
 
   /// Get available tags for user's trips

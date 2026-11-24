@@ -8,6 +8,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   firebase_auth
   flutter_secure_storage_windows
+  flutter_timezone
   geolocator_windows
   pdfx
   url_launcher_windows

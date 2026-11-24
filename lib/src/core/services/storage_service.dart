@@ -98,6 +98,53 @@ class StorageService implements NotificationPrimingStore {
     return value == 'true';
   }
 
+  // Trips created on this install
+  //
+  // Counts trips the person made themselves (not the sample trips), so
+  // analytics can mark the first one and the review prompt can wait for a
+  // second. Lives on the device: a reinstall starts again at zero.
+  static const String _tripsCreatedKey = 'trips_created_count';
+
+  Future<int> getTripsCreatedCount() async =>
+      int.tryParse(await _storage.read(key: _tripsCreatedKey) ?? '') ?? 0;
+
+  /// Adds one and returns the new count.
+  Future<int> incrementTripsCreatedCount() async {
+    final next = await getTripsCreatedCount() + 1;
+    await _storage.write(key: _tripsCreatedKey, value: '$next');
+    return next;
+  }
+
+  // Store review prompt
+  //
+  // What ReviewPromptService needs to decide when to ask for a rating: how many
+  // cold starts this install has had, and when the store prompt was last
+  // requested. The first-launch time it also needs is `ensureFirstLaunchAt`
+  // (shared with the ad grace period). Per device, like the trips count.
+  static const String _launchCountKey = 'review_launch_count';
+  static const String _reviewLastRequestedKey = 'review_last_requested_at';
+
+  Future<int> getLaunchCount() async =>
+      int.tryParse(await _storage.read(key: _launchCountKey) ?? '') ?? 0;
+
+  /// Adds one and returns the new count. Call once per cold start.
+  Future<int> incrementLaunchCount() async {
+    final next = await getLaunchCount() + 1;
+    await _storage.write(key: _launchCountKey, value: '$next');
+    return next;
+  }
+
+  Future<DateTime?> getReviewLastRequestedAt() async {
+    final millis =
+        int.tryParse(await _storage.read(key: _reviewLastRequestedKey) ?? '');
+    return millis == null ? null : DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+
+  Future<void> setReviewLastRequestedAt(DateTime at) => _storage.write(
+        key: _reviewLastRequestedKey,
+        value: at.millisecondsSinceEpoch.toString(),
+      );
+
   // Guest mode
   //
   // Using the app without an account. Everything the guest makes lives only in

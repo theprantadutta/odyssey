@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'logger_service.dart';
 import 'startup_prompt_queue.dart';
 
@@ -309,6 +310,62 @@ class NotificationService {
       notificationDetails: details,
       payload: payload,
     );
+  }
+
+  /// Schedules a notification for [scheduledDate], on the same channel and
+  /// with the same icon as everything else this app shows.
+  ///
+  /// Inexact on purpose: a reminder a few minutes late is fine, and exact
+  /// alarms need a permission (SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM) that
+  /// Play reviews and Android 14 denies by default. Scheduling without
+  /// notification permission succeeds and simply shows nothing.
+  Future<void> scheduleLocalNotification({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required Map<String, dynamic> data,
+  }) async {
+    await _localNotifications.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          showWhen: true,
+          icon: _smallIcon,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: jsonEncode(data),
+    );
+  }
+
+  /// Cancels a scheduled (or shown) local notification.
+  Future<void> cancelLocalNotification(int id) =>
+      _localNotifications.cancel(id: id);
+
+  /// Scheduled local notifications that have not fired yet, as id and decoded
+  /// payload.
+  Future<Map<int, Map<String, dynamic>>> pendingLocalNotifications() async {
+    final pending = await _localNotifications.pendingNotificationRequests();
+    return {
+      for (final request in pending)
+        request.id: request.payload == null
+            ? const <String, dynamic>{}
+            : decodePayload(request.payload!),
+    };
   }
 
   /// Handle notification tap from FCM

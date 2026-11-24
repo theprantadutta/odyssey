@@ -5,6 +5,7 @@ import '../../../../core/providers/analytics_provider.dart';
 import '../../../../core/services/logger_service.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/storage_service.dart';
+import '../../../trips/presentation/providers/trips_provider.dart';
 import '../../data/repositories/device_repository.dart';
 
 part 'notification_provider.g.dart';
@@ -243,6 +244,11 @@ class Notifications extends _$Notifications {
         .trackNotificationPermission(granted: granted));
 
     if (!granted) return;
+
+    // A guest's trip reminders are scheduled on the device (signed-in users
+    // get them as pushes; the scheduler checks). Rebuilt now so any set up
+    // before the answer are in place once they can be shown.
+    unawaited(ref.read(tripRepositoryProvider).resyncTripReminders());
 
     final token = await _notificationService.getToken();
     if (token == null) return;

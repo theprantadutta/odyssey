@@ -13,7 +13,9 @@ import '../../../../common/widgets/cover_image_picker.dart';
 import '../../../../common/widgets/odyssey/dialogs.dart';
 import '../../../../common/widgets/odyssey/odyssey.dart';
 import '../../../../common/widgets/odyssey/range_calendar.dart';
+import '../../../../core/providers/analytics_provider.dart';
 import '../../../../core/services/file_upload_service.dart';
+import '../../../../core/services/review_prompt_service.dart';
 import '../../../auth/presentation/guest_prompts.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../subscription/presentation/utils/limit_checker.dart';
@@ -299,6 +301,11 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
 
       if (widget.trip == null) {
         await ref.read(tripsProvider.notifier).createTrip(request);
+        // Asks after the pop below has settled, if this trip earned it.
+        if (mounted) {
+          ReviewPromptService.instance
+              .onTripCreated(ref.read(analyticsServiceProvider));
+        }
       } else {
         await ref
             .read(tripsProvider.notifier)

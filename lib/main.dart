@@ -22,6 +22,7 @@ import 'src/core/services/connectivity_service.dart';
 import 'src/core/services/install_source_tagger.dart';
 import 'src/core/services/logger_service.dart';
 import 'src/core/services/notification_service.dart';
+import 'src/core/services/review_prompt_service.dart';
 import 'src/features/subscription/presentation/providers/purchase_provider.dart';
 
 Future<void> main() async {
@@ -88,6 +89,10 @@ Future<void> main() async {
   await ConnectivityService().initialize();
   // The sync session is opened per account once someone is signed in; starting
   // it here would run unscoped work before we know whose it is.
+
+  // Count this cold start for the review prompt. Two small secure-storage
+  // writes, not awaited: nothing at launch depends on them.
+  unawaited(ReviewPromptService.instance.recordLaunch());
 
   runApp(
     const ProviderScope(

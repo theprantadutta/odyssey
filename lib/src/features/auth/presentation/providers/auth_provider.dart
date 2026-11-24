@@ -21,6 +21,8 @@ import '../../../statistics/presentation/providers/statistics_provider.dart';
 import '../../../subscription/presentation/providers/feature_access_provider.dart';
 import '../../../subscription/presentation/providers/subscription_provider.dart';
 import '../../../templates/presentation/providers/templates_provider.dart';
+import '../../../trips/application/trip_reminder_plan.dart';
+import '../../../trips/application/trip_reminder_scheduler.dart';
 import '../../../trips/presentation/providers/trips_provider.dart';
 import '../../../notifications/presentation/providers/notification_preference_provider.dart';
 import '../../../notifications/presentation/providers/notification_history_provider.dart';
@@ -120,6 +122,11 @@ class Auth extends _$Auth {
     ref.onDispose(() {
       _authEventSubscription?.cancel();
     });
+
+    // The guest reminder scheduler has no Ref; it reports through this.
+    TripReminderScheduler().onScheduled = (type) => unawaited(ref
+        .read(analyticsServiceProvider)
+        .trackLocalReminderScheduled(type: type));
 
     // Delay auth check until after provider is fully initialized
     // This avoids the "uninitialized provider" error in Riverpod 3
@@ -268,6 +275,7 @@ class Auth extends _$Auth {
               !await storageService
                   .isOnboardingCompleted(StorageService.guestOnboardingId),
         );
+        if (isGuest) _setUpGuestNotifications();
         return;
       }
 
@@ -589,6 +597,8 @@ class Auth extends _$Auth {
       needsOnboarding: !onboarded,
       error: null,
     );
+
+    _setUpGuestNotifications();
 
     final analytics = ref.read(analyticsServiceProvider);
     unawaited(analytics.trackGuestStarted(source: source));
@@ -918,10 +928,18 @@ class Auth extends _$Auth {
   }
 
   /// Handle notification tap by routing to the appropriate screen
+  ///
+  /// The one place every tap arrives - server pushes and the guest reminders
+  /// scheduled on the device alike - so it is also where opens are counted.
   void _handleNotificationTap(Map<String, dynamic> data) {
     try {
       final router = ref.read(routerProvider);
       final type = data['type'] as String?;
+
+      unawaited(ref.read(analyticsServiceProvider).trackNotificationOpened(
+            type: type ?? 'unknown',
+            local: TripReminderPlan.isLocal(data),
+          ));
 
       switch (type) {
         case 'trip_invite':
@@ -967,9 +985,35 @@ class Auth extends _$Auth {
     }
   }
 
+  /// Tap routing for a guest, and their on-device trip reminders.
+  ///
+  /// A guest never reaches [_registerDeviceForNotifications], so without this
+  /// a tap on one of their reminders would wait forever for a handler. No
+  /// device is registered: there is no account to register it to. The
+  /// reminders are rebuilt from the local trips, which covers a reboot, an
+  /// update, and a guest session that just started on an emptied database.
+  void _setUpGuestNotifications() {
+    Future.microtask(() async {
+      try {
+        await ref.read(notificationsProvider.notifier).initialize(
+              onTap: _handleNotificationTap,
+              onForegroundMessage: _handleForegroundMessage,
+            );
+      } catch (e) {
+        AppLogger.auth('Error setting up guest notifications: $e', isError: true);
+      }
+      await ref.read(tripRepositoryProvider).resyncTripReminders();
+    });
+  }
+
   /// Register device for push notifications (fire and forget)
+  ///
+  /// Every sign-in passes through here, including a guest converting, so it
+  /// is also where the guest's on-device trip reminders are dropped: the
+  /// server sends them from now on, and keeping both would show each twice.
   void _registerDeviceForNotifications() {
     Future.microtask(() async {
+      await TripReminderScheduler().cancelAll();
       try {
         final notificationsNotifier = ref.read(notificationsProvider.notifier);
         await notificationsNotifier.initialize(

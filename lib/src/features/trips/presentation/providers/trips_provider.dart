@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/providers/analytics_provider.dart';
 import '../../../../core/services/logger_service.dart';
+import '../../../../core/services/storage_service.dart';
 import '../../data/models/default_trips_eligibility.dart';
 import '../../data/models/trip_model.dart';
 import '../../data/models/trip_filter_model.dart';
@@ -290,7 +291,14 @@ class Trips extends _$Trips {
     try {
       final newTrip = await _tripRepository.createTrip(request);
       AppLogger.info('Trip created successfully: ${newTrip.title}');
-      unawaited(ref.read(analyticsServiceProvider).trackTripCreated(source: source));
+      // The trip exists either way; a storage hiccup only costs the flag.
+      final createdCount = await StorageService()
+          .incrementTripsCreatedCount()
+          .catchError((_) => 0);
+      unawaited(ref.read(analyticsServiceProvider).trackTripCreated(
+        source: source,
+        isFirst: createdCount == 1,
+      ));
       state = state.copyWith(
         trips: [newTrip, ...state.trips],
         total: state.total + 1,

@@ -8,7 +8,9 @@ import '../../../../common/theme/app_typography.dart';
 import '../../../../common/theme/odyssey_tokens.dart';
 import '../../../../common/utils/trip_format.dart';
 import '../../../../common/widgets/odyssey/odyssey.dart';
+import '../../../../core/providers/analytics_provider.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/services/review_prompt_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/providers/notification_history_provider.dart';
 import '../../../trips/data/models/trip_model.dart';
@@ -31,6 +33,18 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const _chips = ['For you', 'Nearby', 'Cities', 'Mountains'];
   String _chip = _chips.first;
+
+  @override
+  void initState() {
+    super.initState();
+    // The first time home appears in this process is the "return visit" moment
+    // for the review prompt. It waits its turn behind the launch prompts.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ReviewPromptService.instance
+          .onHomeShown(ref.read(analyticsServiceProvider));
+    });
+  }
 
   /// What the status pill says: whichever fact about the user's trips is most
   /// worth knowing right now.
