@@ -5,11 +5,18 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class ApiConfig {
   ApiConfig._(); // Private constructor
 
+  /// Points a debug or profile build at another server:
+  /// `flutter run --dart-define=API_URL=https://odyssey.pranta.dev`
+  ///
+  /// Release builds ignore it, so one can never ship talking to a test server.
+  static const String _debugUrl = String.fromEnvironment('API_URL');
+
   // Base URL - Automatically selects based on build mode
   static String get baseUrl {
     if (kReleaseMode) {
       return dotenv.env['PROD_URL'] ?? 'https://odyssey.pranta.dev';
     }
+    if (_debugUrl.isNotEmpty) return _debugUrl;
     return dotenv.env['DEV_URL'] ?? 'http://localhost:8546';
   }
 
