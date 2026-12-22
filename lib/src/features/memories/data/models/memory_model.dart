@@ -38,6 +38,10 @@ class MemoryModel extends Equatable {
   @JsonKey(name: 'created_at')
   final String createdAt;
 
+  /// On this phone only, not in an account yet.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final bool isLocalOnly;
+
   const MemoryModel({
     required this.id,
     required this.tripId,
@@ -49,6 +53,7 @@ class MemoryModel extends Equatable {
     this.caption,
     this.takenAt,
     required this.createdAt,
+    this.isLocalOnly = false,
   });
 
   factory MemoryModel.fromJson(Map<String, dynamic> json) =>
@@ -93,6 +98,7 @@ class MemoryModel extends Equatable {
         caption,
         takenAt,
         createdAt,
+        isLocalOnly,
       ];
 }
 

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -317,6 +318,17 @@ class PhotoSurface extends StatelessWidget {
               Image.asset(
                 asset!,
                 fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    DecoratedBox(decoration: BoxDecoration(gradient: fallback)),
+              )
+            else if (hasImage && imageUrl!.startsWith('file:'))
+              // A guest's photo, which is on this phone and nowhere else.
+              Image.file(
+                File.fromUri(Uri.parse(imageUrl!)),
+                fit: BoxFit.cover,
+                // Tiles are at most half a screen tall; a full-size decode of
+                // every photo in the grid would not be.
+                cacheWidth: 1080,
                 errorBuilder: (_, _, _) =>
                     DecoratedBox(decoration: BoxDecoration(gradient: fallback)),
               )

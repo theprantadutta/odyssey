@@ -23,10 +23,14 @@ class TripOverviewTab extends ConsumerWidget {
     super.key,
     required this.trip,
     required this.duration,
+    required this.onOpenTab,
   });
 
   final TripModel trip;
   final int duration;
+
+  /// Switches trip detail to the named panel.
+  final ValueChanged<String> onOpenTab;
 
   static String _symbolFor(String code) {
     for (final currency in commonCurrencies) {
@@ -51,9 +55,33 @@ class TripOverviewTab extends ConsumerWidget {
 
     final symbol = _symbolFor(trip.displayCurrency);
 
+    // Only once every panel has answered: a trip that is still loading looks
+    // exactly like an empty one.
+    final isEmpty =
+        !activities.isLoading &&
+        !packing.isLoading &&
+        !expenses.isLoading &&
+        !documents.isLoading &&
+        !memories.isLoading &&
+        activities.total == 0 &&
+        packing.total == 0 &&
+        expenses.expenses.isEmpty &&
+        documents.documents.isEmpty &&
+        memories.memories.isEmpty;
+    final now = DateTime.now();
+    final isOver =
+        end != null && end.isBefore(DateTime(now.year, now.month, now.day));
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isEmpty) ...[
+          _StartHere(
+            isOver: isOver,
+            onOpenTab: onOpenTab,
+          ),
+          const SizedBox(height: AppSizes.space18),
+        ],
         Row(
           children: [
             Expanded(
@@ -133,11 +161,13 @@ class TripOverviewTab extends ConsumerWidget {
             // are answers, and a panel that has not loaded has not given one.
             _SummaryRow(
               label: 'Plans',
+              onTap: () => onOpenTab('Plan'),
               value: '${activities.total}',
               loading: activities.isLoading,
             ),
             _SummaryRow(
               label: 'Packing',
+              onTap: () => onOpenTab('Packing'),
               value: packing.total == 0
                   ? 'No list'
                   : '${packing.packedCount} of ${packing.total} packed',
@@ -145,6 +175,7 @@ class TripOverviewTab extends ConsumerWidget {
             ),
             _SummaryRow(
               label: 'Spend',
+              onTap: () => onOpenTab('Spend'),
               value: expenses.expenses.isEmpty
                   ? 'Nothing yet'
                   : TripFormat.compactMoney(expenses.totalAmount, symbol),
@@ -152,11 +183,13 @@ class TripOverviewTab extends ConsumerWidget {
             ),
             _SummaryRow(
               label: 'Documents',
+              onTap: () => onOpenTab('Documents'),
               value: '${documents.documents.length}',
               loading: documents.isLoading,
             ),
             _SummaryRow(
               label: 'Memories',
+              onTap: () => onOpenTab('Memories'),
               value: '${memories.memories.length}',
               loading: memories.isLoading,
             ),
@@ -167,15 +200,78 @@ class TripOverviewTab extends ConsumerWidget {
   }
 }
 
+/// What to do first in a trip with nothing in it.
+///
+/// A new trip opened on five rows of zeros and a five-step tour. This offers
+/// the one next thing instead, and goes away once anything has been added.
+class _StartHere extends StatelessWidget {
+  const _StartHere({
+    required this.isOver,
+    required this.onOpenTab,
+  });
+
+  /// A trip already taken is journalled, not planned.
+  final bool isOver;
+
+  final ValueChanged<String> onOpenTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.odyssey;
+    final (prompt, first, second) = switch (isOver) {
+      false => (
+          'Add the first thing you want to do there.',
+          ('Plan something', 'Plan'),
+          ('Start a packing list', 'Packing'),
+        ),
+      true => (
+          'Add a photo from the trip and it becomes your journal.',
+          ('Add a memory', 'Memories'),
+          ('Log what you spent', 'Spend'),
+        ),
+    };
+    return OdysseyCard(
+      radius: AppSizes.radiusTile,
+      padding: const EdgeInsets.all(AppSizes.space18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const EyebrowLabel('Start here'),
+          const SizedBox(height: AppSizes.space10),
+          Text(
+            prompt,
+            style: AppTypography.body.copyWith(color: t.ink2),
+          ),
+          const SizedBox(height: AppSizes.space14),
+          PillButton(
+            label: first.$1,
+            style: PillStyle.brand,
+            onPressed: () => onOpenTab(first.$2),
+          ),
+          const SizedBox(height: AppSizes.space8),
+          PillButton(
+            label: second.$1,
+            style: PillStyle.outline,
+            onPressed: () => onOpenTab(second.$2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SummaryRow extends StatelessWidget {
   const _SummaryRow({
     required this.label,
     required this.value,
+    required this.onTap,
     this.loading = false,
   });
 
   final String label;
   final String value;
+  final VoidCallback onTap;
 
   /// Draws the value as a skeleton. See the note at the call site.
   final bool loading;
@@ -183,24 +279,25 @@ class _SummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.odyssey;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: AppTypography.rowLabel.copyWith(color: t.ink),
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: AppTypography.rowLabel.copyWith(color: t.ink),
+              ),
             ),
-          ),
-          if (loading)
-            const Skeleton(width: AppSizes.summaryValueSkeleton, height: 11)
-          else
-            Text(
-              value,
-              style: AppTypography.caption.copyWith(color: t.ink3),
-            ),
-        ],
+            if (loading)
+              const Skeleton(width: AppSizes.summaryValueSkeleton, height: 11)
+            else
+              Text(value, style: AppTypography.caption.copyWith(color: t.ink3)),
+          ],
+        ),
       ),
     );
   }

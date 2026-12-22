@@ -62,8 +62,8 @@ class _RecordingAnalytics implements AnalyticsFacade {
 }
 
 /// A first-time user is offered the app without an account as the main way
-/// in from the intro. The choice survives the legal gate, the guest warning is
-/// shown once the terms are agreed, and the gates run on to onboarding.
+/// in from the intro. The choice survives the legal gate, and agreeing to the
+/// terms runs straight on to onboarding with nothing asked in between.
 void main() {
   late _FakeAuth auth;
   late _RecordingAnalytics analytics;
@@ -172,18 +172,14 @@ void main() {
 
   Future<void> agreeToTerms(WidgetTester tester) async {
     expect(find.text('Before we\nbegin.'), findsOneWidget);
-    await tapText(
-      tester,
-      'I have read and agree to the Terms and the Privacy Policy.',
-    );
-    await tapText(tester, 'Continue');
+    await tapText(tester, 'Agree and continue');
   }
 
   String location() =>
       router.routerDelegate.currentConfiguration.uri.toString();
 
-  testWidgets('Start planning goes through the terms and the guest warning '
-      'to onboarding as a guest', (tester) async {
+  testWidgets('Start planning goes through the terms to onboarding as a guest, '
+      'with no warning in the way', (tester) async {
     await pumpIntro(tester, freshInstall);
     expect(analytics.introShown, 1);
 
@@ -199,9 +195,7 @@ void main() {
     expect(find.text('Use Odyssey without an account?'), findsNothing);
 
     await agreeToTerms(tester);
-    expect(find.text('Use Odyssey without an account?'), findsOneWidget);
-
-    await tapText(tester, 'Continue without an account');
+    expect(find.text('Use Odyssey without an account?'), findsNothing);
     expect(auth.guestSources, ['intro']);
     expect(auth.state.hasAcceptedTerms, isTrue);
     expect(location(), AppRoutes.onboarding);
@@ -215,23 +209,8 @@ void main() {
     expect(analytics.choices, ['skip']);
 
     await agreeToTerms(tester);
-    await tapText(tester, 'Continue without an account');
     expect(auth.guestSources, ['intro']);
     expect(location(), AppRoutes.onboarding);
-  });
-
-  testWidgets('turning the warning down still accepts the terms and lands on '
-      'sign-in', (tester) async {
-    await pumpIntro(tester, freshInstall);
-    await toLastSlide(tester);
-    await tapText(tester, 'Start planning');
-    await agreeToTerms(tester);
-
-    await tapText(tester, 'Back');
-    expect(auth.guestSources, isEmpty);
-    expect(auth.state.isGuest, isFalse);
-    expect(auth.state.hasAcceptedTerms, isTrue);
-    expect(location(), AppRoutes.login);
   });
 
   testWidgets('Create account still reaches the register screen, with no '
@@ -281,7 +260,7 @@ void main() {
     expect(location(), AppRoutes.home);
   });
 
-  testWidgets('with the terms already accepted, the warning is shown on the '
+  testWidgets('with the terms already accepted, guest mode starts from the '
       'intro itself', (tester) async {
     await pumpIntro(
       tester,
@@ -289,9 +268,7 @@ void main() {
     );
 
     await tapText(tester, 'Skip');
-    expect(find.text('Use Odyssey without an account?'), findsOneWidget);
-
-    await tapText(tester, 'Continue without an account');
+    expect(find.text('Use Odyssey without an account?'), findsNothing);
     expect(auth.guestSources, ['intro']);
     expect(location(), AppRoutes.onboarding);
   });

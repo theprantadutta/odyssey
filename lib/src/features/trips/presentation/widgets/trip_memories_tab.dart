@@ -26,15 +26,8 @@ class TripMemoriesTab extends ConsumerWidget {
 
   final String tripId;
 
-  Future<void> _upload(BuildContext context, WidgetRef ref) async {
+  void _upload(BuildContext context) {
     HapticFeedback.lightImpact();
-    final canUpload = await requireAccount(
-      context,
-      ref,
-      feature: 'photo_upload',
-      reason: 'Photos are stored with your account, so they are safe even if you lose your phone.',
-    );
-    if (!canUpload || !context.mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         settings: TaskRoutes.settings(TaskRoutes.photoUpload),
@@ -79,23 +72,20 @@ class TripMemoriesTab extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
 
-    await ref.read(tripMemoriesProvider(tripId).notifier).deleteMemory(memory.id);
+    try {
+      await ref
+          .read(tripMemoriesProvider(tripId).notifier)
+          .deleteMemory(memory.id);
+    } catch (e) {
+      if (context.mounted) {
+        showOdysseyError(context, 'Could not delete that.', error: e);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.odyssey;
-
-    // Memories are read from and uploaded to the server; a guest has neither.
-    if (ref.watch(authProvider.select((s) => s.isGuest))) {
-      return OdysseyEmptyState(
-        icon: Icons.photo_camera_outlined,
-        message: 'Photos need a free account. They are stored with it, so '
-            'they are safe even if you lose your phone.',
-        actionLabel: 'Create a free account',
-        onAction: () => _upload(context, ref),
-      );
-    }
 
     final state = ref.watch(tripMemoriesProvider(tripId));
 
@@ -122,7 +112,7 @@ class TripMemoriesTab extends ConsumerWidget {
         icon: Icons.photo_camera_outlined,
         message: 'No photos yet. The journal fills itself as you go.',
         actionLabel: 'Add a photo',
-        onAction: () => _upload(context, ref),
+        onAction: () => _upload(context),
       );
     }
 
@@ -153,6 +143,11 @@ class TripMemoriesTab extends ConsumerWidget {
 
         LimitMeter(LimitKind.memoriesPerTrip, count: memories.length),
 
+        if (memories.any((memory) => memory.isLocalOnly))
+          _OnThisPhoneNote(
+            count: memories.where((memory) => memory.isLocalOnly).length,
+          ),
+
         // The first tile is twice as tall as the rest, which is what gives the
         // wall its rhythm. Everything after it is a square in a two-up grid.
         if (memories.isNotEmpty)
@@ -180,7 +175,7 @@ class TripMemoriesTab extends ConsumerWidget {
               if (index == memories.length - 1) {
                 return DashedBox(
                   radius: AppSizes.radiusTile,
-                  onTap: () => _upload(context, ref),
+                  onTap: () => _upload(context),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -217,11 +212,51 @@ class TripMemoriesTab extends ConsumerWidget {
           PillButton(
             label: 'Add a photo',
             style: PillStyle.dashed,
-            onPressed: () => _upload(context, ref),
+            onPressed: () => _upload(context),
             padding: const EdgeInsets.symmetric(vertical: 15),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Says which photos have no copy anywhere else, and what to do about it.
+class _OnThisPhoneNote extends ConsumerWidget {
+  const _OnThisPhoneNote({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.odyssey;
+    final isGuest = ref.watch(authProvider.select((s) => s.isGuest));
+    final text = isGuest
+        ? 'Kept on this phone only. Create a free account to back them up.'
+        : '$count still on this phone only. They move to your account when '
+              'you are online and your plan has room.';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSizes.space12),
+      child: Pressable(
+        onTap: isGuest
+            ? () => requireAccount(
+                context,
+                ref,
+                feature: 'photo_backup',
+                reason:
+                    'Your photos are backed up to it, so they are safe even '
+                    'if you lose your phone.',
+              )
+            : null,
+        child: Text(
+          text,
+          style: AppTypography.rowMeta.copyWith(
+            color: t.ink3,
+            decoration: isGuest ? TextDecoration.underline : null,
+          ),
+        ),
+      ),
     );
   }
 }

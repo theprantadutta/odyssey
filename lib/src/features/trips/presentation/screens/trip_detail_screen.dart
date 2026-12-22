@@ -19,9 +19,6 @@ import '../../../packing/presentation/providers/packing_provider.dart';
 import '../../../sharing/presentation/widgets/collaboration_indicator.dart';
 import '../../../sharing/presentation/widgets/share_trip_dialog.dart';
 import '../../../templates/presentation/widgets/save_as_template_dialog.dart';
-import '../../../walkthrough/presentation/providers/walkthrough_provider.dart';
-import '../../../walkthrough/presentation/steps/trip_detail_walkthrough_steps.dart';
-import '../../../walkthrough/presentation/widgets/walkthrough_overlay.dart';
 import '../../data/models/trip_model.dart';
 import '../providers/trips_provider.dart';
 import '../widgets/trip_activities_tab.dart';
@@ -71,37 +68,12 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
   TripModel? _currentTrip;
   String _tab = _tabs.first;
 
-  // Walkthrough anchors.
-  final _heroHeaderKey = GlobalKey();
-  final _shareButtonKey = GlobalKey();
-  final _moreOptionsKey = GlobalKey();
-  final _tabBarKey = GlobalKey();
-  final _tabContentKey = GlobalKey();
-
   @override
   void initState() {
     super.initState();
     // Use the trip we were handed immediately, so the cover is painted before
     // the fetch resolves and the Hero has something to fly to.
     _currentTrip = widget.initialTrip;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(milliseconds: 800), () {
-        if (!mounted) return;
-        ref
-            .read(walkthroughProvider.notifier)
-            .startIfNeeded(
-              'trip_detail',
-              TripDetailWalkthroughSteps.build(
-                heroHeaderKey: _heroHeaderKey,
-                shareButtonKey: _shareButtonKey,
-                moreOptionsKey: _moreOptionsKey,
-                tabBarKey: _tabBarKey,
-                tabContentKey: _tabContentKey,
-              ),
-            );
-      });
-    });
   }
 
   @override
@@ -267,7 +239,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
       );
     }
 
-    final detail = Scaffold(
+    return Scaffold(
       backgroundColor: t.canvas,
       body: Stack(
         children: [
@@ -323,39 +295,13 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
         ],
       ),
     );
-
-    // The coach marks paint over the whole screen, so they sit beside the
-    // scaffold rather than wrapping it.
-    return Stack(
-      children: [
-        detail,
-        Consumer(
-          builder: (context, ref, _) {
-            final wt = ref.watch(walkthroughProvider);
-            if (!wt.isActive || wt.activeSegmentId != 'trip_detail') {
-              return const SizedBox.shrink();
-            }
-            return WalkthroughOverlay(
-              steps: wt.steps,
-              currentIndex: wt.currentStepIndex,
-              onNext: () => ref.read(walkthroughProvider.notifier).next(),
-              onPrevious: () =>
-                  ref.read(walkthroughProvider.notifier).previous(),
-              onSkip: () => ref.read(walkthroughProvider.notifier).skip(),
-            );
-          },
-        ),
-      ],
-    );
   }
 
   Widget _buildCover(TripModel trip) {
     final start = TripFormat.parse(trip.startDate);
     final end = TripFormat.parse(trip.endDate);
 
-    return KeyedSubtree(
-      key: _heroHeaderKey,
-      child: PhotoSurface(
+    return PhotoSurface(
         imageUrl: trip.coverImageUrl,
         seed: trip.id,
         heroTag: 'trip-image-${trip.id}',
@@ -382,7 +328,6 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   ),
                   const SizedBox(width: AppSizes.space8),
                   CircleButton(
-                    key: _shareButtonKey,
                     icon: Icons.ios_share_rounded,
                     style: CircleStyle.glass,
                     onPressed: () => _handleShare(trip),
@@ -392,8 +337,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                   // Lime in both themes — it sits on the photograph, where the
                   // light theme's ink fill would disappear into the scrim.
                   CircleButton(
-                    key: _moreOptionsKey,
-                    icon: Icons.more_horiz_rounded,
+                        icon: Icons.more_horiz_rounded,
                     style: CircleStyle.brand,
                     onPressed: () => _showOptions(trip),
                     semanticLabel: 'Trip options',
@@ -431,8 +375,7 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildSheet(TripModel trip) {
@@ -488,29 +431,16 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
           ),
           const SizedBox(height: AppSizes.space18),
 
-          KeyedSubtree(
-            key: _tabBarKey,
-            child: ScrollableSegmentedControl(
-              labels: _tabs,
-              selected: _tab,
-              onSelected: (value) {
-                HapticFeedback.selectionClick();
-                if (value != _tab) {
-                  ref
-                      .read(analyticsServiceProvider)
-                      .trackTripSectionViewed(section: value.toLowerCase());
-                }
-                setState(() => _tab = value);
-              },
-            ),
+          ScrollableSegmentedControl(
+            labels: _tabs,
+            selected: _tab,
+            onSelected: _openTab,
           ),
           const SizedBox(height: AppSizes.space18),
 
           // Panels unmount rather than hide, per the design's note, and enter
           // with a cross-fade and an 8px lift.
-          KeyedSubtree(
-            key: _tabContentKey,
-            child: AnimatedSwitcher(
+          AnimatedSwitcher(
               duration: AppSizes.durationPanel,
               switchInCurve: AppSizes.curveState,
               transitionBuilder: (child, animation) => FadeTransition(
@@ -528,15 +458,28 @@ class _TripDetailScreenState extends ConsumerState<TripDetailScreen> {
                 child: _buildPanel(trip, nights + 1),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
+  void _openTab(String value) {
+    HapticFeedback.selectionClick();
+    if (value != _tab) {
+      ref
+          .read(analyticsServiceProvider)
+          .trackTripSectionViewed(section: value.toLowerCase());
+    }
+    setState(() => _tab = value);
+  }
+
   Widget _buildPanel(TripModel trip, int duration) {
     return switch (_tab) {
-      'Overview' => TripOverviewTab(trip: trip, duration: duration),
+      'Overview' => TripOverviewTab(
+        trip: trip,
+        duration: duration,
+        onOpenTab: _openTab,
+      ),
       'Plan' => TripActivitiesTab(tripId: trip.id),
       'Packing' => TripPackingTab(tripId: trip.id),
       'Spend' => TripExpensesTab(tripId: trip.id),

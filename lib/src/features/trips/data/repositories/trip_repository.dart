@@ -16,6 +16,7 @@ import '../../../../core/services/logger_service.dart';
 import '../../../../core/sync/sync_queue_service.dart';
 import '../../../../core/sync/local_record_reconciler.dart';
 import '../../application/trip_reminder_scheduler.dart';
+import '../../../memories/data/local_memory_store.dart';
 import '../models/default_trips_eligibility.dart';
 import '../models/trip_model.dart';
 import 'trip_date_filter.dart';
@@ -176,6 +177,7 @@ class TripRepository {
   /// Delete trip - soft deletes locally, syncs in background
   Future<void> deleteTrip(String id) async {
     await _db.tripsDao.softDelete(id);
+    await LocalMemoryStore().removeForTrip(id);
     unawaited(TripReminderScheduler().cancelTrip(id));
 
     final queued = await SyncQueueService().enqueue(

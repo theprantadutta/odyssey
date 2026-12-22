@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/providers/analytics_provider.dart';
 import '../../../../core/services/logger_service.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../application/local_memory_uploader.dart';
+import '../../data/local_memory_store.dart';
 import '../../data/models/memory_model.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/upload_outcome.dart';
@@ -72,9 +75,18 @@ MemoryRepository memoryRepository(Ref ref) {
 @Riverpod(keepAlive: true)
 class TripMemories extends _$TripMemories {
   MemoryRepository get _memoryRepository => ref.read(memoryRepositoryProvider);
+  final LocalMemoryStore _localStore = LocalMemoryStore();
+
+  /// A guest's memories are kept on the phone; there is no server to ask.
+  bool get _isGuest => ref.read(authProvider).isGuest;
 
   @override
   MemoriesState build(String tripId) {
+    final uploads = LocalMemoryUploader().uploaded
+        .where((id) => id == tripId)
+        .listen((_) => _loadMemories());
+    ref.onDispose(uploads.cancel);
+
     Future.microtask(() => _loadMemories());
     return const MemoriesState(isLoading: true);
   }
@@ -85,17 +97,26 @@ class TripMemories extends _$TripMemories {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final response = await _memoryRepository.getMemories(tripId: tripId);
+      // Photos still waiting to reach the account are shown with the rest.
+      final local = await _localStore.getAll(tripId: tripId);
+      var memories = local;
+      if (!_isGuest) {
+        try {
+          final response = await _memoryRepository.getMemories(tripId: tripId);
+          memories = [...local, ...response.memories];
+        } catch (e) {
+          // Just after signing up the trip may not be on the server yet.
+          if (local.isEmpty) rethrow;
+          AppLogger.warning('Showing only the memories on this phone: $e');
+        }
+      }
       if (!ref.mounted) return;
 
-      AppLogger.state(
-        'Memories',
-        'Loaded ${response.memories.length} memories',
-      );
+      AppLogger.state('Memories', 'Loaded ${memories.length} memories');
 
       state = state.copyWith(
-        memories: response.memories,
-        total: response.total,
+        memories: memories,
+        total: memories.length,
         isLoading: false,
       );
     } catch (e) {
@@ -163,21 +184,31 @@ class TripMemories extends _$TripMemories {
     state = state.copyWith(isUploading: true, uploadProgress: 0.0, error: null);
 
     try {
-      final newMemory = await _memoryRepository.uploadMemory(
-        tripId: tripId,
-        operationId: operationId,
-        mediaFiles: mediaFiles,
-        location: location,
-        latitude: latitude,
-        longitude: longitude,
-        caption: caption,
-        takenAt: takenAt,
-        onProgress: (sent, total) {
-          if (!ref.mounted) return;
-          final progress = sent / total;
-          state = state.copyWith(uploadProgress: progress);
-        },
-      );
+      final newMemory = _isGuest
+          ? await _localStore.add(
+              tripId: tripId,
+              mediaFiles: mediaFiles ?? const [],
+              location: location,
+              latitude: latitude,
+              longitude: longitude,
+              caption: caption,
+              takenAt: takenAt,
+            )
+          : await _memoryRepository.uploadMemory(
+              tripId: tripId,
+              operationId: operationId,
+              mediaFiles: mediaFiles,
+              location: location,
+              latitude: latitude,
+              longitude: longitude,
+              caption: caption,
+              takenAt: takenAt,
+              onProgress: (sent, total) {
+                if (!ref.mounted) return;
+                final progress = sent / total;
+                state = state.copyWith(uploadProgress: progress);
+              },
+            );
       if (!ref.mounted) return;
 
       AppLogger.info('Memory uploaded successfully');
@@ -233,7 +264,16 @@ class TripMemories extends _$TripMemories {
   Future<void> deleteMemory(String id) async {
     AppLogger.action('Deleting memory: $id');
     try {
-      await _memoryRepository.deleteMemory(id);
+      if (LocalMemoryUploader().isUploading(id)) {
+        throw const UploadFailure(
+          kind: UploadFailureKind.transient,
+          message: 'That photo is moving to your account. Try again in a '
+              'moment.',
+        );
+      }
+      if (!await _localStore.remove(id)) {
+        await _memoryRepository.deleteMemory(id);
+      }
       if (!ref.mounted) return;
       final updatedMemories = state.memories
           .where((memory) => memory.id != id)

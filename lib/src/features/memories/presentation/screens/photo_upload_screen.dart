@@ -13,6 +13,7 @@ import '../../../../common/utils/trip_format.dart';
 import '../../../../common/widgets/location_picker_button.dart';
 import '../../../../common/widgets/odyssey/dialogs.dart';
 import '../../../../common/widgets/odyssey/odyssey.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../subscription/presentation/providers/feature_access_provider.dart';
 import '../../../subscription/presentation/screens/paywall_screen.dart';
 import '../../../subscription/presentation/utils/limit_checker.dart';
@@ -181,7 +182,15 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
     final choice = await showOdysseyPicker<String>(
       context: context,
       title: 'Add',
-      options: const ['Take a photo', 'Photo library', 'Record a video', 'Video library'],
+      options: [
+        'Take a photo',
+        'Photo library',
+        // Video is part of Pro, which needs an account.
+        if (!ref.read(authProvider).isGuest) ...[
+          'Record a video',
+          'Video library',
+        ],
+      ],
       labelOf: (value) => value,
     );
     if (choice == null || !mounted) return;
@@ -306,18 +315,22 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(tripMemoriesProvider(widget.tripId));
+    final isGuest = ref.watch(authProvider.select((s) => s.isGuest));
 
     return OdysseyFormScreen(
       formKey: _formKey,
       onChanged: () => setState(() {}),
       title: 'New memory',
-      subtitle: 'Photos, a video, or just a line worth keeping.',
+      subtitle: isGuest
+          ? 'Photos, or just a line worth keeping.'
+          : 'Photos, a video, or just a line worth keeping.',
       submitLabel: _submitLabel,
       isLoading: state.isUploading,
       onSubmit: _hasContent && !state.isUploading ? _handleUpload : null,
       children: [
         _MediaGrid(
           media: _selectedMedia,
+          emptyLabel: isGuest ? 'Add photos' : 'Add photos or a video',
           onAdd: _addMedia,
           onRemove: (index) => setState(() => _selectedMedia.removeAt(index)),
         ),
@@ -415,11 +428,13 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
 class _MediaGrid extends StatelessWidget {
   const _MediaGrid({
     required this.media,
+    required this.emptyLabel,
     required this.onAdd,
     required this.onRemove,
   });
 
   final List<_SelectedMedia> media;
+  final String emptyLabel;
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
 
@@ -441,7 +456,7 @@ class _MediaGrid extends StatelessWidget {
             ),
             const SizedBox(height: AppSizes.space8),
             Text(
-              'Add photos or a video',
+              emptyLabel,
               style: AppTypography.legend.copyWith(color: t.ink3),
             ),
           ],

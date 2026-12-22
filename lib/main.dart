@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -198,10 +199,18 @@ class _OdysseyAppState extends ConsumerState<OdysseyApp>
       // app's colours and do not throw. Remove it once none of the packages
       // in .dart_tool/package_config.json import package:flutter/material.dart.
       builder: (context, child) {
-        // Deprecated only to mark it as a temporary migration aid.
-        // ignore: deprecated_member_use
-        return MaterialUiCompatibilityBridge(
-          child: child ?? const SizedBox.shrink(),
+        // The floor for screens outside the shell, such as terms and the first
+        // trip. Without it they kept the intro's white status bar icons on a
+        // cream page. A screen that sets its own style still wins.
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              .copyWith(statusBarColor: Colors.transparent),
+          // Deprecated only to mark it as a temporary migration aid.
+          // ignore: deprecated_member_use
+          child: MaterialUiCompatibilityBridge(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

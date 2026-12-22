@@ -41,12 +41,7 @@ class _TripsDashboardScreenState extends ConsumerState<TripsDashboardScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
-  // Walkthrough anchors.
-  final _headerKey = GlobalKey();
-  final _notificationKey = GlobalKey();
-  final _moreMenuKey = GlobalKey();
-  final _searchBarKey = GlobalKey();
-  final _quickFiltersKey = GlobalKey();
+  // Walkthrough anchor.
   final _fabKey = GlobalKey();
 
   String _status = TripStatusChips.labels.first;
@@ -67,14 +62,7 @@ class _TripsDashboardScreenState extends ConsumerState<TripsDashboardScreen> {
             .read(walkthroughProvider.notifier)
             .startIfNeeded(
               'dashboard',
-              DashboardWalkthroughSteps.build(
-                headerKey: _headerKey,
-                notificationKey: _notificationKey,
-                moreMenuKey: _moreMenuKey,
-                searchBarKey: _searchBarKey,
-                quickFiltersKey: _quickFiltersKey,
-                fabKey: _fabKey,
-              ),
+              DashboardWalkthroughSteps.build(fabKey: _fabKey),
             );
       });
     });
@@ -256,8 +244,7 @@ class _TripsDashboardScreenState extends ConsumerState<TripsDashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
-                        key: _headerKey,
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                                crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: Text(
@@ -280,8 +267,7 @@ class _TripsDashboardScreenState extends ConsumerState<TripsDashboardScreen> {
                       ),
                       const SizedBox(height: AppSizes.space22),
                       SearchPill(
-                        key: _searchBarKey,
-                        hint: 'Search a city or trip',
+                                hint: 'Search a city or trip',
                         controller: _searchController,
                         onChanged: (value) => ref
                             .read(tripsProvider.notifier)
@@ -295,8 +281,7 @@ class _TripsDashboardScreenState extends ConsumerState<TripsDashboardScreen> {
 
               SliverToBoxAdapter(
                 child: KeyedSubtree(
-                  key: _quickFiltersKey,
-                  child: TripStatusChips(
+                    child: TripStatusChips(
                     selected: _status,
                     counts: _counts(state.trips),
                     onSelected: (value) => setState(() => _status = value),

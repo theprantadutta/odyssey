@@ -4,6 +4,7 @@ import '../utils/authenticated_media.dart';
 import '../database/database_service.dart';
 import '../services/logger_service.dart';
 import '../../features/ads/application/pending_reward_store.dart';
+import '../../features/memories/data/local_memory_store.dart';
 import '../services/storage_service.dart';
 import '../sync/sync_service.dart';
 import 'account_session.dart';
@@ -58,6 +59,13 @@ class AccountStateReset {
       await DatabaseService().clearAllData();
     } catch (e) {
       AppLogger.error('Failed to clear local database: $e');
+    }
+
+    // Photo files whose row has just gone, except those set aside above.
+    try {
+      await LocalMemoryStore().sweepOrphans();
+    } catch (e) {
+      AppLogger.error('Failed to clear local photos: $e');
     }
 
     // 5. Clear entitlement-adjacent state that is not in the database.

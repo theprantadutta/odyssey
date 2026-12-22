@@ -15,6 +15,7 @@ import '../../../../core/services/logger_service.dart';
 import '../../../trips/data/models/trip_model.dart';
 import '../../../trips/data/repositories/trip_repository.dart';
 import '../../../trips/presentation/providers/trips_provider.dart';
+import '../../application/first_trip_dates.dart';
 import '../providers/auth_provider.dart';
 
 /// The one screen after the first sign-in: name the next trip and pick its
@@ -45,8 +46,14 @@ extension on _Exit {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _destinationController = TextEditingController();
-  DateTime? _startDate;
-  DateTime? _endDate;
+
+  /// The ready-made dates in use, or null once the calendar has been touched.
+  FirstTripDates? _preset = FirstTripDates.soon;
+  late DateTime? _startDate;
+  late DateTime? _endDate;
+
+  /// Bumped with each preset so the calendar reopens on the month it lands in.
+  int _calendarVersion = 0;
 
   /// The exit in progress, if any. Every action is disabled while one runs.
   _Exit? _busy;
@@ -55,6 +62,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _destinationController.text.trim().isNotEmpty &&
       _startDate != null &&
       _endDate != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final dates = FirstTripDates.soon.resolve(DateTime.now());
+    _startDate = dates.start;
+    _endDate = dates.end;
+  }
+
+  void _usePreset(FirstTripDates preset) {
+    HapticFeedback.selectionClick();
+    final dates = preset.resolve(DateTime.now());
+    setState(() {
+      _preset = preset;
+      _startDate = dates.start;
+      _endDate = dates.end;
+      _calendarVersion++;
+    });
+  }
 
   @override
   void dispose() {
@@ -169,8 +195,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: AppSizes.space12),
                 Text(
-                  'Name the trip and pick the dates. The plan, the packing '
-                  'list and the photos all hang off it.',
+                  'Name a place and you are in. The dates are a guess you '
+                  'can change now or later.',
                   style: AppTypography.body.copyWith(color: t.ink2),
                 ),
                 const SizedBox(height: AppSizes.space26),
@@ -186,10 +212,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: AppSizes.space12),
 
+                Wrap(
+                  spacing: AppSizes.space8,
+                  runSpacing: AppSizes.space8,
+                  children: [
+                    for (final preset in FirstTripDates.values)
+                      OdysseyChip(
+                        label: preset.label,
+                        selected: _preset == preset,
+                        onTap: isBusy ? null : () => _usePreset(preset),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSizes.space12),
+
                 RangeCalendar(
+                  key: ValueKey(_calendarVersion),
                   start: _startDate,
                   end: _endDate,
                   onChanged: (start, end) => setState(() {
+                    _preset = null;
                     _startDate = start;
                     _endDate = end;
                   }),
@@ -218,8 +260,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
                 const SizedBox(height: AppSizes.space12),
                 Text(
-                  'Already been? Pick the dates you went and keep it as a '
-                  'journal.',
+                  'Already been? Keep it as a travel journal.',
                   style: AppTypography.caption.copyWith(color: t.ink3),
                 ),
               ],
@@ -236,6 +277,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // By the button, not down the page: this is all a guest is
+                // told about where their trips live, so it has to be seen.
+                if (isGuest) ...[
+                  Text(
+                    'Your trips are saved on this phone only. Create a free '
+                    'account any time to back them up.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.caption.copyWith(color: t.ink2),
+                  ),
+                  const SizedBox(height: AppSizes.space12),
+                ],
                 PillButton(
                   label: 'Create my trip',
                   style: PillStyle.brand,

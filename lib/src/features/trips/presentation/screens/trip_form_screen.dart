@@ -19,9 +19,6 @@ import '../../../../core/services/review_prompt_service.dart';
 import '../../../auth/presentation/guest_prompts.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../subscription/presentation/utils/limit_checker.dart';
-import '../../../walkthrough/presentation/providers/walkthrough_provider.dart';
-import '../../../walkthrough/presentation/steps/trip_creation_walkthrough_steps.dart';
-import '../../../walkthrough/presentation/widgets/walkthrough_overlay.dart';
 import '../../data/models/trip_model.dart';
 import '../providers/trips_provider.dart';
 
@@ -72,38 +69,12 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
   bool _isUploading = false;
   String _displayCurrency = 'USD';
 
-  // Walkthrough anchors.
-  final _basicInfoKey = GlobalKey();
-  final _coverImageKey = GlobalKey();
-  final _datesKey = GlobalKey();
-  final _budgetKey = GlobalKey();
-
   bool get _isEditing => widget.trip != null;
 
   @override
   void initState() {
     super.initState();
     if (widget.trip != null) _initializeWithTrip(widget.trip!);
-
-    // Only for trip creation; editing is not a first-run experience.
-    if (widget.trip == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Future.delayed(const Duration(milliseconds: 800), () {
-          if (!mounted) return;
-          ref
-              .read(walkthroughProvider.notifier)
-              .startIfNeeded(
-                'trip_creation',
-                TripCreationWalkthroughSteps.build(
-                  basicInfoKey: _basicInfoKey,
-                  coverImageKey: _coverImageKey,
-                  datesKey: _datesKey,
-                  budgetKey: _budgetKey,
-                ),
-              );
-        });
-      });
-    }
   }
 
   void _initializeWithTrip(TripModel trip) {
@@ -206,15 +177,15 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
   Future<void> _pickCurrency() async {
     final picked =
         await showOdysseyPicker<({String code, String name, String symbol})>(
-      context: context,
-      title: 'Display currency',
-      options: commonCurrencies,
-      labelOf: (c) => '${c.symbol} ${c.code}',
-      selected: commonCurrencies.firstWhere(
-        (c) => c.code == _displayCurrency,
-        orElse: () => commonCurrencies.first,
-      ),
-    );
+          context: context,
+          title: 'Display currency',
+          options: commonCurrencies,
+          labelOf: (c) => '${c.symbol} ${c.code}',
+          selected: commonCurrencies.firstWhere(
+            (c) => c.code == _displayCurrency,
+            orElse: () => commonCurrencies.first,
+          ),
+        );
     if (picked != null && mounted) {
       setState(() => _displayCurrency = picked.code);
     }
@@ -232,7 +203,8 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
         context,
         ref,
         feature: 'cover_image',
-        reason: 'Cover photos are stored with your account, so they are '
+        reason:
+            'Cover photos are stored with your account, so they are '
             'safe even if you lose your phone.',
       ),
       child: AbsorbPointer(child: picker),
@@ -303,8 +275,9 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
         await ref.read(tripsProvider.notifier).createTrip(request);
         // Asks after the pop below has settled, if this trip earned it.
         if (mounted) {
-          ReviewPromptService.instance
-              .onTripCreated(ref.read(analyticsServiceProvider));
+          ReviewPromptService.instance.onTripCreated(
+            ref.read(analyticsServiceProvider),
+          );
         }
       } else {
         await ref
@@ -368,84 +341,75 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
                   const SizedBox(height: AppSizes.space20),
 
                   // --- name and description ---
-                  KeyedSubtree(
-                    key: _basicInfoKey,
-                    child: Column(
-                      children: [
-                        FieldCard(
-                          label: 'Trip name',
-                          controller: _titleController,
-                          hint: 'Kyoto in autumn',
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          validator: (value) =>
-                              Validators.required(value, fieldName: 'Trip name'),
-                        ),
-                        const SizedBox(height: AppSizes.space12),
-                        FieldCard(
-                          label: 'Notes',
-                          controller: _descriptionController,
-                          hint: 'What is this trip about?',
-                          maxLines: 3,
-                          minLines: 1,
-                          textCapitalization: TextCapitalization.sentences,
-                        ),
-                      ],
-                    ),
+                  Column(
+                    children: [
+                      FieldCard(
+                        label: 'Trip name',
+                        controller: _titleController,
+                        hint: 'Kyoto in autumn',
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        validator: (value) =>
+                            Validators.required(value, fieldName: 'Trip name'),
+                      ),
+                      const SizedBox(height: AppSizes.space12),
+                      FieldCard(
+                        label: 'Notes',
+                        controller: _descriptionController,
+                        hint: 'What is this trip about?',
+                        maxLines: 3,
+                        minLines: 1,
+                        textCapitalization: TextCapitalization.sentences,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSizes.space12),
 
                   // --- cover ---
-                  KeyedSubtree(
-                    key: _coverImageKey,
-                    child: _guardCover(
-                      CoverImagePicker(
-                        initialUrl: widget.trip?.coverImageUrl,
-                        enabled: !_isLoading,
-                        onChanged: (result) =>
-                            setState(() => _coverImageResult = result),
-                      ),
+                  _guardCover(
+                    CoverImagePicker(
+                      initialUrl: widget.trip?.coverImageUrl,
+                      enabled: !_isLoading,
+                      onChanged: (result) =>
+                          setState(() => _coverImageResult = result),
                     ),
                   ),
                   const SizedBox(height: AppSizes.space12),
 
                   // --- dates ---
-                  KeyedSubtree(
-                    key: _datesKey,
-                    child: Column(
-                      children: [
-                        RangeCalendar(
-                          start: _startDate,
-                          end: _endDate,
-                          onChanged: (start, end) => setState(() {
-                            _startDate = start;
-                            _endDate = end;
-                          }),
-                        ),
-                        const SizedBox(height: AppSizes.space10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ValueCard(
-                                label: 'From',
-                                value: _startDate == null
-                                    ? null
-                                    : TripFormat.shortDate(_startDate),
-                              ),
+                  Column(
+                    children: [
+                      RangeCalendar(
+                        start: _startDate,
+                        end: _endDate,
+                        onChanged: (start, end) => setState(() {
+                          _startDate = start;
+                          _endDate = end;
+                        }),
+                      ),
+                      const SizedBox(height: AppSizes.space10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ValueCard(
+                              label: 'From',
+                              value: _startDate == null
+                                  ? null
+                                  : TripFormat.shortDate(_startDate),
                             ),
-                            const SizedBox(width: AppSizes.space10),
-                            Expanded(
-                              child: ValueCard(
-                                label: 'To',
-                                value: _endDate == null
-                                    ? null
-                                    : TripFormat.shortDate(_endDate),
-                              ),
+                          ),
+                          const SizedBox(width: AppSizes.space10),
+                          Expanded(
+                            child: ValueCard(
+                              label: 'To',
+                              value: _endDate == null
+                                  ? null
+                                  : TripFormat.shortDate(_endDate),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSizes.space20),
 
@@ -460,32 +424,29 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
                   const SizedBox(height: AppSizes.space20),
 
                   // --- budget ---
-                  KeyedSubtree(
-                    key: _budgetKey,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: FieldCard(
-                            label: 'Budget',
-                            controller: _budgetController,
-                            hint: 'Optional',
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: FieldCard(
+                          label: 'Budget',
+                          controller: _budgetController,
+                          hint: 'Optional',
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
                         ),
-                        const SizedBox(width: AppSizes.space10),
-                        Expanded(
-                          child: ValueCard(
-                            label: 'Currency',
-                            value: _displayCurrency,
-                            onTap: _isLoading ? null : _pickCurrency,
-                          ),
+                      ),
+                      const SizedBox(width: AppSizes.space10),
+                      Expanded(
+                        child: ValueCard(
+                          label: 'Currency',
+                          value: _displayCurrency,
+                          onTap: _isLoading ? null : _pickCurrency,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSizes.space20),
 
@@ -556,26 +517,6 @@ class _TripFormScreenState extends ConsumerState<TripFormScreen> {
       ),
     );
 
-    return Stack(
-      children: [
-        form,
-        Consumer(
-          builder: (context, ref, _) {
-            final wt = ref.watch(walkthroughProvider);
-            if (!wt.isActive || wt.activeSegmentId != 'trip_creation') {
-              return const SizedBox.shrink();
-            }
-            return WalkthroughOverlay(
-              steps: wt.steps,
-              currentIndex: wt.currentStepIndex,
-              onNext: () => ref.read(walkthroughProvider.notifier).next(),
-              onPrevious: () =>
-                  ref.read(walkthroughProvider.notifier).previous(),
-              onSkip: () => ref.read(walkthroughProvider.notifier).skip(),
-            );
-          },
-        ),
-      ],
-    );
+    return form;
   }
 }

@@ -12,7 +12,6 @@ import '../../../../common/theme/odyssey_tokens.dart';
 import '../../../../common/widgets/odyssey/odyssey.dart';
 import '../../../../core/providers/analytics_provider.dart';
 import '../../../../core/router/app_router.dart';
-import '../guest_prompts.dart';
 import '../providers/auth_provider.dart';
 
 /// One slide of the intro.
@@ -130,10 +129,8 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
   /// Leaves to use the app without an account.
   ///
   /// Usually the legal gate is still ahead, so the choice is parked for the
-  /// legal screen, which shows the guest warning once terms are agreed and
-  /// then starts guest mode; the router carries on to onboarding and home.
-  /// The warning waits until then so nothing stands between this button and
-  /// the terms but the terms themselves.
+  /// legal screen, which starts guest mode once the terms are agreed; the
+  /// router carries on to onboarding, which says where a guest's trips live.
   Future<void> _startAsGuest({required String choice}) async {
     if (_leaving) return;
     _leaving = true;
@@ -150,12 +147,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
     }
 
     if (auth.hasAcceptedTerms) {
-      // No legal gate this time, so the warning is shown here instead.
-      final confirmed = await confirmContinueAsGuest(context);
-      if (!confirmed || !mounted) {
-        _leaving = false;
-        return;
-      }
+      // No legal gate this time, so guest mode starts straight away.
       // Guest first, then the intro: the redirect that follows must already
       // see a guest, or it sends them to sign in.
       await notifier.continueAsGuest(source: 'intro');

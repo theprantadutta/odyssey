@@ -97,7 +97,15 @@ class MemoryRepository {
         onSendProgress: onProgress,
       );
 
-      return MemoryModel.fromJson(response.data);
+      final data = response.data as Map<String, dynamic>;
+      // A repeat of an upload that already landed is answered with the trip's
+      // whole list. The one it created is the newest.
+      if (data['memories'] case final List<dynamic> all when all.isNotEmpty) {
+        return all
+            .map((m) => MemoryModel.fromJson(m as Map<String, dynamic>))
+            .reduce((a, b) => a.createdAt.compareTo(b.createdAt) >= 0 ? a : b);
+      }
+      return MemoryModel.fromJson(data);
     } on DioException catch (e) {
       // Classified rather than flattened to a string: the caller has to be able
       // to tell "try again" from "this will never work until you free up space".

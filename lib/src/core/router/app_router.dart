@@ -200,7 +200,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '${AppRoutes.tripDetail}/:id',
         builder: (context, state) {
           final tripId = state.pathParameters['id']!;
-          final trip = state.extra as TripModel?;
+          final trip = tripFromExtra(state.extra);
           return TripDetailScreen(tripId: tripId, initialTrip: trip);
         },
         routes: [
@@ -330,6 +330,22 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return router;
 });
+
+/// The trip a route was opened with, if it still has one.
+///
+/// When auth state changes the router rebuilds the open pages from their saved
+/// form, which is JSON: the trip comes back as a map. Casting it crashed the
+/// trip page behind a guest who had just signed in. The page reloads the trip
+/// by id anyway, so null is a fine answer.
+TripModel? tripFromExtra(Object? extra) {
+  if (extra is TripModel) return extra;
+  if (extra is! Map<String, dynamic>) return null;
+  try {
+    return TripModel.fromJson(extra);
+  } catch (_) {
+    return null;
+  }
+}
 
 /// The sign-in gates, in order: splash, intro, legal, onboarding, then the app.
 ///

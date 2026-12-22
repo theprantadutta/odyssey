@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../common/theme/app_colors.dart';
 import '../../data/models/walkthrough_step_model.dart';
 
-/// Builds the 6-step walkthrough for the Dashboard screen.
+/// Builds the walkthrough for the Trips screen: one mark, on 'New trip'.
+///
+/// It had six. A tour of search and filters means nothing to someone who has
+/// one trip or none, and it stood between them and making it.
 // Every step carries AppColors.accent: this system has one accent, and the
 // tooltip ignores the field anyway. It stays on the model so the step
 // definitions do not all need rewriting.
@@ -10,64 +13,9 @@ class DashboardWalkthroughSteps {
   DashboardWalkthroughSteps._();
 
   static List<WalkthroughStep> build({
-    required GlobalKey headerKey,
-    required GlobalKey notificationKey,
-    required GlobalKey moreMenuKey,
-    required GlobalKey searchBarKey,
-    required GlobalKey quickFiltersKey,
     required GlobalKey fabKey,
   }) {
     return [
-      WalkthroughStep(
-        id: 'dashboard_header',
-        targetKey: headerKey,
-        title: 'Welcome to Your Dashboard',
-        description:
-            'This is your home base. All your trips live here, and you can always return here.',
-        icon: Icons.travel_explore,
-        accentColor: AppColors.accent,
-        preferredPosition: TooltipPosition.below,
-      ),
-      WalkthroughStep(
-        id: 'dashboard_notification',
-        targetKey: notificationKey,
-        title: 'Stay in the Loop',
-        description:
-            'Tap the bell for trip invites, collaboration updates, and reminders.',
-        icon: Icons.notifications_outlined,
-        accentColor: AppColors.accent,
-        preferredPosition: TooltipPosition.below,
-      ),
-      WalkthroughStep(
-        id: 'dashboard_more_menu',
-        targetKey: moreMenuKey,
-        title: 'Explore More Features',
-        description:
-            'Find Templates, Shared Trips, Achievements, Statistics, and Settings here.',
-        icon: Icons.more_vert_rounded,
-        accentColor: AppColors.accent,
-        preferredPosition: TooltipPosition.below,
-      ),
-      WalkthroughStep(
-        id: 'dashboard_search',
-        targetKey: searchBarKey,
-        title: 'Find Trips Fast',
-        description:
-            'Search by name or tap the filter icon to sort by status, date, or tags.',
-        icon: Icons.search_rounded,
-        accentColor: AppColors.accent,
-        preferredPosition: TooltipPosition.below,
-      ),
-      WalkthroughStep(
-        id: 'dashboard_quick_filters',
-        targetKey: quickFiltersKey,
-        title: 'Filter at a Glance',
-        description:
-            'Quickly switch between Planned, Ongoing, and Completed trips.',
-        icon: Icons.filter_list_rounded,
-        accentColor: AppColors.accent,
-        preferredPosition: TooltipPosition.below,
-      ),
       WalkthroughStep(
         id: 'dashboard_fab',
         targetKey: fabKey,

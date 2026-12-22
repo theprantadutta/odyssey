@@ -9,7 +9,6 @@ import '../../../../common/theme/odyssey_tokens.dart';
 import '../../../../common/widgets/odyssey/markdown_style.dart';
 import '../../../../common/widgets/odyssey/odyssey.dart';
 import '../../../../core/router/app_router.dart';
-import '../guest_prompts.dart';
 import '../providers/auth_provider.dart';
 
 /// The terms gate, shown once before the first sign-in.
@@ -26,11 +25,11 @@ class _LegalAgreementScreenState extends ConsumerState<LegalAgreementScreen> {
   static const String _privacy = 'Privacy';
 
   String _tab = _terms;
-  bool _agreed = false;
 
   String _privacyContent = '';
   String _termsContent = '';
   bool _isLoading = true;
+  bool _continuing = false;
 
   @override
   void initState() {
@@ -52,23 +51,22 @@ class _LegalAgreementScreenState extends ConsumerState<LegalAgreementScreen> {
   }
 
   Future<void> _continue() async {
+    if (_continuing) return;
+    setState(() => _continuing = true);
     HapticFeedback.mediumImpact();
     final notifier = ref.read(authProvider.notifier);
 
     // 'Start planning' on the intro: the user chose to go without an account
-    // before reaching this gate. They are warned here, once the terms are
-    // agreed, and guest mode starts before the acceptance lands so the
-    // redirect it triggers already sees a guest and heads for onboarding.
-    // Turning the warning down still accepts the terms; with no choice left,
-    // the router goes to sign-in, which offers every way in, guest included.
+    // before reaching this gate. Guest mode starts before the acceptance lands
+    // so the redirect it triggers already sees a guest and heads for
+    // onboarding, which says where their trips are kept. That used to be a
+    // dialog here: a warning about losing data, before they had any.
     if (takePendingGuestStart()) {
       final auth = ref.read(authProvider);
       // Someone already signed in, or already a guest, has nothing to start,
       // and starting would wipe their local data.
       if (!auth.isAuthenticated && !auth.isGuest) {
-        final confirmed = await confirmContinueAsGuest(context);
-        if (!mounted) return;
-        if (confirmed) await notifier.continueAsGuest(source: 'intro');
+        await notifier.continueAsGuest(source: 'intro');
       }
     }
 
@@ -168,40 +166,17 @@ class _LegalAgreementScreenState extends ConsumerState<LegalAgreementScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Pressable(
-                  onTap: () => setState(() => _agreed = !_agreed),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusRow),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSizes.space8,
-                    ),
-                    child: Row(
-                      children: [
-                        CircleCheckbox(
-                          checked: _agreed,
-                          size: AppSizes.checkboxSmall,
-                          onChanged: (value) => setState(() => _agreed = value),
-                          semanticLabel: 'Agree to the terms',
-                        ),
-                        const SizedBox(width: AppSizes.space12),
-                        Expanded(
-                          child: Text(
-                            'I have read and agree to the Terms and the '
-                            'Privacy Policy.',
-                            style: AppTypography.rowMeta.copyWith(
-                              color: t.ink2,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                Text(
+                  'By tapping Agree and continue, you agree to the Terms and '
+                  'the Privacy Policy.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.rowMeta.copyWith(color: t.ink2),
                 ),
                 const SizedBox(height: AppSizes.space12),
                 PillButton(
-                  label: _agreed ? 'Continue' : 'Agree to continue',
+                  label: 'Agree and continue',
                   style: PillStyle.brand,
-                  onPressed: _agreed ? _continue : null,
+                  onPressed: _continuing ? null : _continue,
                 ),
               ],
             ),

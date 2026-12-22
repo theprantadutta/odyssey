@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -104,7 +103,6 @@ void main() {
   });
 
   group('flushing the queue', () {
-    late Directory tempDir;
     late AppDatabase db;
     late _RecordingAdapter adapter;
 
@@ -117,9 +115,9 @@ void main() {
     });
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('odyssey_push_batch_');
-      db = AppDatabase.forTesting(
-          NativeDatabase(File('${tempDir.path}/odyssey.sqlite')));
+      // In memory: filling a 500-operation queue is over a thousand commits,
+      // and on disk a busy machine could take the whole test timeout over them.
+      db = AppDatabase.forTesting(NativeDatabase.memory());
       DatabaseService.overrideForTesting(db);
 
       adapter = _RecordingAdapter();
@@ -129,7 +127,6 @@ void main() {
     tearDown(() async {
       DatabaseService.clearOverrideForTesting();
       await db.close();
-      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
 
     final when = DateTime.utc(2026, 5, 1, 10);

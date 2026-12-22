@@ -54,7 +54,15 @@ class UnsyncedWorkQuarantine {
       // took both versions of their edit with it.
       final conflicts = await _db.syncQueueDao.getUnresolvedConflicts();
 
-      if (operations.isEmpty && conflicts.isEmpty) return 0;
+      // Photos never go through the queue: they upload on their own once their
+      // trip is on the server, and until then the row is the only record.
+      final localMemories = (await _db.memoriesDao.getAll())
+          .where((m) => m.isLocalOnly)
+          .toList();
+
+      if (operations.isEmpty && conflicts.isEmpty && localMemories.isEmpty) {
+        return 0;
+      }
 
       // Snapshot the records first: once the queue is copied the database is
       // cleared, and anything not captured here is gone.
@@ -73,6 +81,13 @@ class UnsyncedWorkQuarantine {
                 snapshots, userId, 'trip', tripId, QuarantineReason.signOut);
           }
         }
+      }
+
+      for (final memory in localMemories) {
+        await _captureRecord(snapshots, userId, 'memory', memory.id,
+            QuarantineReason.signOut);
+        await _captureRecord(snapshots, userId, 'trip', memory.tripId,
+            QuarantineReason.signOut);
       }
 
       // The conflicted row itself, and its parent, on the same terms.

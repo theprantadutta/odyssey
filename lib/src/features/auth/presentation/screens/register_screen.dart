@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../common/theme/app_sizes.dart';
 import '../../../../common/theme/app_typography.dart';
@@ -62,12 +63,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _passwordController.text,
             displayName: name.isNotEmpty ? name : null,
           );
+      await _returnIfSignedIn();
     } catch (e) {
       if (mounted) {
         HapticFeedback.heavyImpact();
         showOdysseyError(context, 'That did not work. Please try again.', error: e);
       }
     }
+  }
+
+  /// Goes back to where a guest opened this from.
+  ///
+  /// The router moves people off this screen when it is the page they are on,
+  /// but a guest's is pushed on top of the app, which the router leaves alone.
+  ///
+  /// The frame lets the router finish the refresh signing in set off. Popped
+  /// before that, the refresh puts this screen straight back.
+  Future<void> _returnIfSignedIn() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !ref.read(authProvider).isAuthenticated) return;
+    final router = GoRouter.of(context);
+    if (router.canPop()) router.pop();
   }
 
   Future<void> _handleContinueAsGuest() async {
@@ -88,6 +104,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (needsLinking && mounted) {
         await showAccountLinkingSheet(context: context, ref: ref);
       }
+      await _returnIfSignedIn();
     } catch (e) {
       if (mounted) {
         HapticFeedback.heavyImpact();
@@ -108,6 +125,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           providerName: 'Apple',
         );
       }
+      await _returnIfSignedIn();
     } catch (e) {
       if (mounted) {
         HapticFeedback.heavyImpact();

@@ -59,7 +59,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .length;
     if (ahead > 0) return ahead == 1 ? '1 trip ahead' : '$ahead trips ahead';
 
-    return '${trips.length} trips logged';
+    return trips.length == 1 ? '1 trip logged' : '${trips.length} trips logged';
   }
 
   String? _firstName(String? displayName, String? email) {
@@ -311,6 +311,8 @@ class _NextTripHero extends StatelessWidget {
     final start = TripFormat.parse(trip.startDate);
     final end = TripFormat.parse(trip.endDate);
     final countdown = TripFormat.countdown(start, end);
+    // With nothing ahead, the card falls back to the most recent trip.
+    final isOver = (TripFormat.daysUntil(end) ?? 0) < 0;
 
     return PhotoSurface(
       imageUrl: trip.coverImageUrl,
@@ -341,8 +343,8 @@ class _NextTripHero extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const EyebrowLabel(
-                          'Next trip',
+                        EyebrowLabel(
+                          isOver ? 'Last trip' : 'Next trip',
                           color: AppColors.accent,
                         ),
                         const SizedBox(height: AppSizes.space8),

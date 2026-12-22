@@ -5,6 +5,7 @@ import 'package:dio/dio.dart' show DioException;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../../features/memories/application/local_memory_uploader.dart';
 import '../database/app_database.dart';
 import '../database/database_service.dart';
 import '../network/dio_client.dart';
@@ -165,6 +166,10 @@ class SyncService {
 
       // A successful pull does not mean the user's own changes were saved.
       _setState(pushedCleanly ? SyncState.idle : SyncState.partialFailure);
+
+      // Not part of the cycle: photos are slow, and other edits, or a sign-out,
+      // must not wait for them.
+      unawaited(LocalMemoryUploader().run());
     } catch (e) {
       AppLogger.error('Sync failed: $e');
       if (AccountSession().isCurrent(generation)) {

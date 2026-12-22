@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:odyssey/src/common/theme/app_theme.dart';
 import 'package:odyssey/src/core/router/app_router.dart';
+import 'package:odyssey/src/features/auth/application/first_trip_dates.dart';
 import 'package:odyssey/src/features/auth/presentation/providers/auth_provider.dart';
 import 'package:odyssey/src/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:odyssey/src/features/trips/data/models/trip_model.dart';
@@ -119,37 +120,56 @@ void main() {
     }
   }
 
-  testWidgets('needs both a destination and a full date range',
-      (tester) async {
+  String iso(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  testWidgets('a destination is all it needs', (tester) async {
     await pumpOnboarding(tester);
 
     await tapCreate(tester);
-    expect(trips.request, isNull);
+    expect(trips.request, isNull, reason: 'no destination');
 
-    await tester.enterText(find.byType(TextField), 'Lisbon');
-    await tester.pump();
-    await tapCreate(tester);
-    expect(trips.request, isNull, reason: 'no dates yet');
-
-    await pickDays(tester, '10', '14');
     await tester.enterText(find.byType(TextField), '   ');
     await tester.pump();
     await tapCreate(tester);
     expect(trips.request, isNull, reason: 'blank destination');
+
+    final dates = FirstTripDates.soon.resolve(DateTime.now());
+    await tester.enterText(find.byType(TextField), 'Lisbon');
+    await tester.pump();
+    await tapCreate(tester);
+    expect(trips.request!.title, 'Lisbon');
+    expect(trips.request!.startDate, iso(dates.start));
+    expect(trips.request!.endDate, iso(dates.end));
+    expect(trips.request!.status, 'planned');
   });
 
-  testWidgets('creates the trip and lands inside it', (tester) async {
+  testWidgets('a trip already taken is saved as completed', (tester) async {
+    await pumpOnboarding(tester);
+
+    await tester.enterText(find.byType(TextField), 'Lisbon');
+    await tester.ensureVisible(find.text('Already been'));
+    await tester.tap(find.text('Already been'));
+    await tester.pump();
+    await tapCreate(tester);
+
+    expect(trips.request!.status, 'completed');
+  });
+
+  testWidgets('dates picked by hand win, and it lands inside the trip',
+      (tester) async {
     await pumpOnboarding(tester);
 
     await tester.enterText(find.byType(TextField), '  Lisbon ');
     await pickDays(tester, '10', '14');
     await tapCreate(tester);
 
-    final now = DateTime.now();
-    final month = now.month.toString().padLeft(2, '0');
+    // The calendar opens on the month of the ready-made dates.
+    final month = FirstTripDates.soon.resolve(DateTime.now()).start;
     expect(trips.request!.title, 'Lisbon');
-    expect(trips.request!.startDate, '${now.year}-$month-10');
-    expect(trips.request!.endDate, '${now.year}-$month-14');
+    expect(trips.request!.startDate, iso(DateTime(month.year, month.month, 10)));
+    expect(trips.request!.endDate, iso(DateTime(month.year, month.month, 14)));
     expect(trips.source, 'onboarding');
     expect(auth.completedWith, 'first_trip');
 
@@ -181,6 +201,7 @@ void main() {
       (tester) async {
     await pumpOnboarding(tester, guest: true);
     expect(find.text('Show me sample trips'), findsNothing);
+    expect(find.textContaining('saved on this phone only'), findsOneWidget);
     expect(find.text('Skip for now'), findsOneWidget);
   });
 }

@@ -299,10 +299,14 @@ class Trips extends _$Trips {
         source: source,
         isFirst: createdCount == 1,
       ));
-      state = state.copyWith(
-        trips: [newTrip, ...state.trips],
-        total: state.total + 1,
-      );
+      // Saving it wakes [_republishFromLocal], which may have put the trip in
+      // the list during the await above. Adding it again showed it twice.
+      if (!state.trips.any((trip) => trip.id == newTrip.id)) {
+        state = state.copyWith(
+          trips: [newTrip, ...state.trips],
+          total: state.total + 1,
+        );
+      }
       // Reload available tags
       _loadAvailableTags();
       return newTrip;

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -35,11 +37,25 @@ class PhotoViewerScreen extends ConsumerStatefulWidget {
 }
 
 class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
-  late final PageController _pageController = PageController(
-    initialPage: widget.initialIndex,
+  /// One page per photo, so a memory with several shows all of them. A memory
+  /// that is only a note still gets a page.
+  late final List<({MemoryModel memory, String? url})> _pages = [
+    for (final memory in widget.memories)
+      if (memory.mediaItems.isEmpty)
+        (memory: memory, url: memory.photoUrl)
+      else
+        for (final item in memory.mediaItems)
+          (memory: memory, url: item.displayUrl),
+  ];
+
+  late int _currentIndex = _pages.indexWhere(
+    (page) => page.memory.id == widget.memories[widget.initialIndex].id,
   );
 
-  late int _currentIndex = widget.initialIndex;
+  late final PageController _pageController = PageController(
+    initialPage: _currentIndex,
+  );
+
   bool _showChrome = true;
 
   @override
@@ -62,7 +78,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   }
 
   Future<void> _delete() async {
-    final memory = widget.memories[_currentIndex];
+    final memory = _pages[_currentIndex].memory;
 
     final confirmed = await showOdysseyConfirm(
       context: context,
@@ -87,7 +103,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final memory = widget.memories[_currentIndex];
+    final memory = _pages[_currentIndex].memory;
     final topInset = MediaQuery.viewPaddingOf(context).top;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
@@ -110,13 +126,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
             },
             child: PageView.builder(
               controller: _pageController,
-              itemCount: widget.memories.length,
+              itemCount: _pages.length,
               onPageChanged: (index) {
                 HapticFeedback.selectionClick();
                 setState(() => _currentIndex = index);
               },
               itemBuilder: (context, index) =>
-                  _PhotoPage(memory: widget.memories[index]),
+                  _PhotoPage(index: index, url: _pages[index].url),
             ),
           ),
 
@@ -140,11 +156,11 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                           semanticLabel: 'Close',
                         ),
                         const Spacer(),
-                        if (widget.memories.length > 1)
+                        if (_pages.length > 1)
                           PhotoPill(
                             label:
                                 '${_currentIndex + 1} of '
-                                '${widget.memories.length}',
+                                '${_pages.length}',
                             showDot: false,
                           ),
                         const SizedBox(width: AppSizes.space8),
@@ -218,9 +234,12 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
 /// One page: the image, pinch to zoom and double-tap to snap between fit and
 /// 2.5×.
 class _PhotoPage extends StatefulWidget {
-  const _PhotoPage({required this.memory});
+  const _PhotoPage({required this.index, required this.url});
 
-  final MemoryModel memory;
+  final int index;
+
+  /// Null or empty for a memory that is only a note.
+  final String? url;
 
   @override
   State<_PhotoPage> createState() => _PhotoPageState();
@@ -275,10 +294,54 @@ class _PhotoPageState extends State<_PhotoPage>
     _animationController.forward(from: 0);
   }
 
+  Widget _image() {
+    final url = widget.url;
+    if (url == null || url.isEmpty) return const SizedBox.expand();
+
+    if (url.startsWith('file:')) {
+      return Image.file(
+        File.fromUri(Uri.parse(url)),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => _wouldNotLoad(),
+      );
+    }
+
+    return CachedNetworkImage(
+      imageUrl: FileUrlHelper.resolve(url),
+      // Private files come from our API, which authorizes each request. The
+      // cache manager attaches the current token and refreshes it on a 401;
+      // headers captured at build time go stale within fifteen minutes.
+      cacheManager: AuthenticatedMediaCacheManager.instance,
+      fit: BoxFit.contain,
+      placeholder: (context, url) => const SizedBox.shrink(),
+      errorWidget: (context, url, error) => _wouldNotLoad(),
+    );
+  }
+
+  Widget _wouldNotLoad() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(
+          Icons.broken_image_outlined,
+          size: 32,
+          color: AppColors.onPhoto2,
+        ),
+        const SizedBox(height: AppSizes.space12),
+        Text(
+          'That image would not load',
+          style: AppTypography.rowMeta.copyWith(
+            color: AppColors.onPhoto2,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Hero(
-      tag: 'memory-${widget.memory.id}',
+      tag: 'memory-page-${widget.index}',
       child: GestureDetector(
         onDoubleTapDown: _onDoubleTap,
         child: InteractiveViewer(
@@ -286,33 +349,7 @@ class _PhotoPageState extends State<_PhotoPage>
           minScale: 1.0,
           maxScale: 4.0,
           child: Center(
-            child: CachedNetworkImage(
-              imageUrl: FileUrlHelper.resolve(widget.memory.photoUrl),
-              // Private files come from our API, which authorizes each
-              // request. The cache manager attaches the current token and
-              // refreshes it on a 401; headers captured at build time go stale
-              // within fifteen minutes.
-              cacheManager: AuthenticatedMediaCacheManager.instance,
-              fit: BoxFit.contain,
-              placeholder: (context, url) => const SizedBox.shrink(),
-              errorWidget: (context, url, error) => Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.broken_image_outlined,
-                    size: 32,
-                    color: AppColors.onPhoto2,
-                  ),
-                  const SizedBox(height: AppSizes.space12),
-                  Text(
-                    'That image would not load',
-                    style: AppTypography.rowMeta.copyWith(
-                      color: AppColors.onPhoto2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            child: _image(),
           ),
         ),
       ),
