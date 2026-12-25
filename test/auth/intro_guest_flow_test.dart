@@ -91,8 +91,12 @@ void main() {
     }
   }
 
-  Future<void> pumpIntro(WidgetTester tester, AuthState initial) async {
-    tester.view.physicalSize = const Size(1170, 2532);
+  Future<void> pumpIntro(
+    WidgetTester tester,
+    AuthState initial, {
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
@@ -200,6 +204,23 @@ void main() {
     expect(auth.state.hasAcceptedTerms, isTrue);
     expect(location(), AppRoutes.onboarding);
   });
+
+  for (final (name, size) in const [
+    ('a phone', Size(390, 844)),
+    ('a 13-inch tablet', Size(1032, 1376)),
+    ('a 13-inch tablet on its side', Size(1376, 1032)),
+  ]) {
+    testWidgets('the intro photo fills $name down to the pitch',
+        (tester) async {
+      await pumpIntro(tester, freshInstall, size: size);
+
+      // Measured from the photo, not the text: the test font is far wider
+      // than the real ones, so where the text ends means nothing here.
+      final below =
+          size.height - tester.getRect(find.byType(PageView)).bottom;
+      expect(below, inInclusiveRange(380, 440));
+    });
+  }
 
   testWidgets('Skip takes the same guest path', (tester) async {
     await pumpIntro(tester, freshInstall);

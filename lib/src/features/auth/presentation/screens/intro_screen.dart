@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -33,8 +34,8 @@ class _IntroSlide {
 
 /// Onboarding — screen 3a.
 ///
-/// A 520px full-bleed photo that dissolves into the canvas, then the pitch and
-/// the ways in. The main one needs no account: 'Start planning' (and Skip)
+/// A full-bleed photo that fills whatever the pitch leaves free and dissolves
+/// into the canvas, then the pitch and the ways in. The main one needs no account: 'Start planning' (and Skip)
 /// lead through the legal gate and onboarding into the app as a guest.
 /// Making an account, or signing in to one, are the quieter links beneath.
 /// The photo has no radius and bleeds to every edge; its
@@ -179,8 +180,8 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
     final media = MediaQuery.of(context);
     final scale = media.textScaler.scale(16) / 16;
     final pitch = _pitchHeight * scale.clamp(1.0, 1.6) + media.padding.bottom;
-    return (media.size.height - pitch)
-        .clamp(200.0, AppSizes.introPhotoHeight);
+    // No upper limit: a cap leaves the bottom of a tablet screen empty.
+    return math.max(200.0, media.size.height - pitch);
   }
 
   @override
